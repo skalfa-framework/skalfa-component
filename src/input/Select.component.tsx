@@ -254,17 +254,20 @@ export function SelectComponent({
           inputHandler.setValue(resultValue?.value || inputShowValue);
           serverSearchable && setKeyword((resultValue?.label as string) || keyword);
         } else {
-          if (resultValue?.value) {
-            searchable ? setInputShowValue(resultValue.label) : searchable && setInputShowValue("");
-            serverSearchable && setKeyword(resultValue.label as string);
+          if (resultValue?.value !== undefined) {
+            setInputShowValue("");
+            serverSearchable && setKeyword("");
 
-            const values: string[] = Array.isArray(inputHandler.value) ? Array().concat(inputHandler.value)?.filter((val: string | number) => val != resultValue?.value) : [];
+            const currentValues: (string | number)[] = Array.isArray(inputHandler.value)
+              ? Array().concat(inputHandler.value)
+              : [];
+            const exists = currentValues.some((val) => val == resultValue.value);
+            const nextValues = exists
+              ? currentValues.filter((val) => val != resultValue.value)
+              : [...currentValues, resultValue.value];
 
-            if (values.find((val) => val == resultValue?.value)) {
-              inputHandler.setValue(values);
-            } else {
-              inputHandler.setValue([...Array().concat(values), resultValue.value]);
-            }
+            inputHandler.setValue(nextValues);
+            onChange?.(nextValues);
           }
         }
         e.preventDefault();
@@ -523,7 +526,6 @@ export function SelectComponent({
                 } else {
                   setInputShowValue("");
                   serverSearchable && setKeyword("");
-                  onChange?.("");
                 }
               }
 
@@ -559,16 +561,19 @@ export function SelectComponent({
                       <div className="input-values-delete">
                         <Icon
                           icon="solid/times"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             const values = Array().concat(inputHandler.value);
                             const index = values.findIndex((val: string | number) => val == item);
+                            const nextValues = values.filter((_, val) => val != index);
 
-                            inputHandler.setValue(values.filter((_, val) => val != index));
+                            inputHandler.setValue(nextValues);
+                            inputHandler.setIdle(false);
+                            onChange?.(nextValues);
 
-                            if (!values.filter((_, val) => val != index)?.length) {
+                            if (!nextValues.length) {
                               setInputShowValue("");
                               serverSearchable && setKeyword("");
-                              onChange?.("");
                             }
                           }}
                         />
@@ -708,7 +713,7 @@ export function SelectComponent({
                 {(newOption ? [newOption, ...filteredOptions] : filteredOptions).map((option, key) => {
                   const selected = !isCreatingNew && (
                     !!((typeof inputHandler.value == "string" || typeof inputHandler.value == "number") && inputHandler.value == option.value) ||
-                    (Array.isArray(inputHandler.value) && Array().concat(inputHandler.value).find((val: string | number) => val == option.value))
+                    (Array.isArray(inputHandler.value) && Array().concat(inputHandler.value).some((val: string | number) => val == option.value))
                   );
 
                   return (
@@ -741,22 +746,19 @@ export function SelectComponent({
                           inputHandler.setValue(option.value);
                           onChange?.(option.value, option);
                         } else {
-                          const values: string[] | number[] = Array.isArray(inputHandler.value) 
-                            ? Array().concat(inputHandler.value).filter((val) => val != option.value)
-                            : [];                          
+                          const currentValues: (string | number)[] = Array.isArray(inputHandler.value)
+                            ? Array().concat(inputHandler.value)
+                            : [];
+                          const exists = currentValues.some((val) => val == option.value);
+                          const nextValues = exists
+                            ? currentValues.filter((val) => val != option.value)
+                            : [...currentValues, option.value];
 
                           setInputShowValue("");
                           serverSearchable && setKeyword("");
 
-                          if (
-                            Array.isArray(inputHandler.value) && Array().concat(inputHandler.value).find((val) => val == option.value)
-                          ) {
-                            inputHandler.setValue(values);
-                            onChange?.(values);
-                          } else {
-                            inputHandler.setValue([...Array().concat(values), option.value ]);
-                            onChange?.([...Array().concat(values), option.value]);
-                          }
+                          inputHandler.setValue(nextValues);
+                          onChange?.(nextValues);
                         }
                         setTimeout(() => inputHandler.setFocus(false), 120);
                       }}
